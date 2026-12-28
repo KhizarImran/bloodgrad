@@ -1,0 +1,50 @@
+namespace bloodgrad
+
+test "hidden relu gates gradients while the output remains linear" {
+    let tape = Tape.new()
+    let x = tape.input(3.0)
+    let active_weight = tape.input(2.0)
+    let inactive_weight = tape.input(-1.0)
+    let active = Neuron.new(move [active_weight], tape.input(1.0), true)
+    let inactive = Neuron.new(move [inactive_weight], tape.input(0.0), true)
+    let hidden = Layer.new(move [move active, move inactive])
+    let readout = Neuron.new(move [tape.input(-2.0), tape.input(100.0)], tape.input(1.0), false)
+    let final_layer = Layer.new(move [move readout])
+    let model = Mlp.new(move [move hidden, move final_layer])
+
+    let outputs = model.forward(mut tape, [x])
+    assert tape.data(outputs[0]) == -13.0
+    tape.backward(outputs[0])
+    assert tape.grad(active_weight) == -6.0
+    assert tape.grad(inactive_weight) == 0.0
+    assert tape.grad(x) == -4.0
+}
+
+test "one batch step learns a line and rebinds parameters to a fresh tape" {
+    let tape = Tape.new()
+    let model = Mlp.seeded(mut tape, [1, 1], 42)
+    let x1 = tape.input(1.0)
+    let x2 = tape.input(-1.0)
+    let first = model.forward(mut tape, [x1])
+    let second = model.forward(mut tape, [x2])
+    let target1 = tape.input(3.0)
+    let target2 = tape.input(-1.0)
+    let error1 = tape.sub(first[0], target1)
+    let error2 = tape.sub(second[0], target2)
+    let squared1 = tape.pow(error1, 2.0)
+    let squared2 = tape.pow(error2, 2.0)
+    let loss = tape.add(squared1, squared2)
+    assert tape.data(loss) > 0.0
+    tape.backward(loss)
+
+    let next = Tape.new()
+    // Shift the parameter indices so stale handles cannot pass this test.
+    let _ = next.input(99.0)
+    model.step(tape, mut next, 0.25)
+    let a = next.input(1.0)
+    let b = next.input(-1.0)
+    let prediction1 = model.forward(mut next, [a])
+    let prediction2 = model.forward(mut next, [b])
+    assert (next.data(prediction1[0]) - 3.0).abs() < 1e-10
+    assert (next.data(prediction2[0]) + 1.0).abs() < 1e-10
+}

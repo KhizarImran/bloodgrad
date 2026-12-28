@@ -1,0 +1,42 @@
+![Bloodgrad — scalar autodiff in Blood](assets/bloodgrad.svg)
+
+**A small [micrograd](https://github.com/karpathy/micrograd)-inspired autodiff engine and neural network library in [Blood](https://blood-lang.org/).**
+
+[Run the demo](#run-the-demo) · [Read the code](#read-the-code) · [Run the tests](#run-the-tests)
+
+## Run the demo
+
+Install Blood **0.0.25** and Clang **16 or newer**. See [Blood's platform prerequisites](https://github.com/anomalyco/blood/tree/v0.0.25#get-started) for details.
+
+```sh
+curl -fsSL https://blood-lang.org/install.sh -o /tmp/blood-install.sh
+sh /tmp/blood-install.sh --version 0.0.25
+export PATH="$HOME/.blood/bin:$PATH"
+
+git clone https://github.com/KhizarImran/bloodgrad.git
+cd bloodgrad
+blood run
+```
+
+The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the inputs differ and `-1` when they match. Watch the mean squared error fall, then check the four predictions. The seed is fixed so you can repeat the run.
+
+## Read the code
+
+| File | What it does |
+| --- | --- |
+| [`engine.blood`](engine.blood) | Records scalar operations on a tape and walks it backward to compute gradients. |
+| [`nn.blood`](nn.blood) | Builds neurons, layers, and a multilayer perceptron from those operations. |
+| [`demo.blood`](demo.blood) | Runs a full training loop: predict, measure the error, backpropagate, update the weights. |
+| [`test/`](test/) | Checks individual derivatives, shared paths, and a network learning step. |
+
+Karpathy's Python `Value` objects link directly to their operands. In Bloodgrad, a `Value` is an index into a `Tape`. Each result is recorded after its inputs, so walking the tape backward puts the operations in the right order for backpropagation.
+
+## Run the tests
+
+```sh
+blood test --engine vm
+```
+
+The VM runs the tests without Clang. Native builds of the demo need Clang.
+
+Inspired by [Andrej Karpathy's micrograd](https://github.com/karpathy/micrograd). The banner uses the palette of [Anomalyco's Blood](https://github.com/anomalyco/blood); Bloodgrad is an independent project.

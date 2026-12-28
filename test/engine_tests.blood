@@ -1,0 +1,122 @@
+namespace bloodgrad
+
+test "square plus y counts both uses of x" {
+    let tape = Tape.new()
+    let x = tape.input(3.0)
+    let y = tape.input(4.0)
+    let square = tape.mul(x, x)
+    let output = tape.add(square, y)
+
+    assert tape.data(output) == 13.0
+    tape.backward(output)
+    assert tape.grad(x) == 6.0
+    assert tape.grad(y) == 1.0
+}
+
+test "shared intermediate receives both branches before propagating" {
+    let tape = Tape.new()
+    let x = tape.input(3.0)
+    let square = tape.mul(x, x)
+    let cube = tape.mul(square, x)
+    let output = tape.add(square, cube)
+
+    tape.backward(output)
+    assert tape.grad(square) == 4.0
+    assert tape.grad(x) == 33.0
+
+    tape.backward(square)
+    assert tape.grad(x) == 6.0
+    assert tape.grad(cube) == 0.0
+    assert tape.grad(output) == 0.0
+}
+
+test "backward skips a disconnected product recorded before the output" {
+    let tape = Tape.new()
+    let unrelated = tape.input(1e308)
+    let overflow = tape.mul(unrelated, unrelated)
+    let disconnected = tape.mul(overflow, unrelated)
+    let x = tape.input(2.0)
+    let output = tape.add(x, x)
+
+    tape.backward(output)
+    assert tape.grad(x) == 2.0
+    assert tape.grad(disconnected) == 0.0
+    assert tape.grad(unrelated) == 0.0
+}
+
+test "relu passes positive values and their incoming gradients only" {
+    let tape = Tape.new()
+    let negative = tape.input(-3.0)
+    let zero = tape.input(0.0)
+    let positive = tape.input(3.0)
+    let clamped = tape.relu(negative)
+    let corner = tape.relu(zero)
+    let passed = tape.relu(positive)
+    let sum = tape.add(clamped, corner)
+    let total = tape.add(sum, passed)
+    let output = tape.add(total, total)
+
+    assert tape.data(clamped) == 0.0
+    assert tape.data(corner) == 0.0
+    assert tape.data(passed) == 3.0
+
+    tape.backward(output)
+    assert tape.grad(negative) == 0.0
+    assert tape.grad(zero) == 0.0
+    assert tape.grad(positive) == 2.0
+}
+
+test "pow scales the incoming gradient by the power rule" {
+    let tape = Tape.new()
+    let x = tape.input(2.0)
+    let cube = tape.pow(x, 3.0)
+    let output = tape.add(cube, cube)
+
+    assert tape.data(cube) == 8.0
+    tape.backward(output)
+    assert tape.grad(x) == 24.0
+}
+
+test "pow with exponent minus one differentiates a reciprocal" {
+    let tape = Tape.new()
+    let x = tape.input(2.0)
+    let reciprocal = tape.pow(x, -1.0)
+
+    assert tape.data(reciprocal) == 0.5
+    tape.backward(reciprocal)
+    assert tape.grad(x) == -0.25
+}
+
+test "pow with exponent zero is constant even at base zero" {
+    let tape = Tape.new()
+    let x = tape.input(0.0)
+    let constant = tape.pow(x, 0.0)
+
+    assert tape.data(constant) == 1.0
+    tape.backward(constant)
+    assert tape.grad(x) == 0.0
+}
+
+test "subtracting a negated input adds both gradient contributions" {
+    let tape = Tape.new()
+    let x = tape.input(2.0)
+    let negated = tape.neg(x)
+    let output = tape.sub(x, negated)
+
+    assert tape.data(negated) == -2.0
+    assert tape.data(output) == 4.0
+    tape.backward(output)
+    assert tape.grad(x) == 2.0
+}
+
+test "division differentiates numerator and denominator" {
+    let tape = Tape.new()
+    let numerator = tape.input(6.0)
+    let denominator = tape.input(2.0)
+    let quotient = tape.div(numerator, denominator)
+
+    assert tape.data(quotient) == 3.0
+    tape.backward(quotient)
+    assert tape.grad(numerator) == 0.5
+    assert tape.grad(denominator) == -1.5
+}

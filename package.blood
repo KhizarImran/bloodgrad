@@ -1,0 +1,5 @@
+Package {
+    name: "bloodgrad"
+    toolchain: "0.0.25"
+    entry: "bloodgrad.main"
+}

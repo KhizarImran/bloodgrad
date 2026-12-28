@@ -1,0 +1,99 @@
+namespace bloodgrad
+
+/// A weighted sum with a bias and optional ReLU. All handles belong to one tape.
+pub struct Neuron {
+    priv weights: Vec<Value>
+    priv bias: Value
+    priv relu: bool
+}
+
+pub fn Neuron.new(move weights: Vec<Value>, bias: Value, relu: bool) -> Neuron {
+    Neuron { weights: move weights, bias, relu }
+}
+
+pub fn Neuron.forward(neuron: Neuron, mut tape: Tape, inputs: [Value]) -> Value {
+    assert inputs.len() == neuron.weights.len()
+    let sum = neuron.bias
+    for i in 0..inputs.len() {
+        let term = tape.mul(inputs[i], neuron.weights[i])
+        sum = tape.add(sum, term)
+    }
+    if neuron.relu { tape.relu(sum) } else { sum }
+}
+
+/// Every neuron in a layer sees the same inputs and produces one output.
+pub struct Layer {
+    priv neurons: Vec<Neuron>
+}
+
+pub fn Layer.new(move neurons: Vec<Neuron>) -> Layer {
+    assert !neurons.is_empty()
+    Layer { neurons: move neurons }
+}
+
+pub fn Layer.forward(layer: Layer, mut tape: Tape, inputs: [Value]) -> Vec<Value> {
+    let outputs = Vec.with_capacity<Value>(layer.neurons.len())
+    for neuron in layer.neurons {
+        outputs.push(neuron.forward(mut tape, inputs))
+    }
+    outputs
+}
+
+/// A multilayer perceptron, bound to the tape that owns its parameters.
+pub struct Mlp {
+    priv layers: Vec<Layer>
+}
+
+pub fn Mlp.new(move layers: Vec<Layer>) -> Mlp {
+    assert !layers.is_empty()
+    Mlp { layers: move layers }
+}
+
+/// Widths list the input size followed by each layer's size, e.g. [2, 4, 1].
+/// Hidden layers use ReLU; the last layer is linear.
+pub fn Mlp.seeded(mut tape: Tape, widths: [u64], seed: u64) -> Mlp {
+    assert widths.len() >= 2
+    let rng = std.rand.seeded(seed)
+    let layers = Vec.with_capacity<Layer>(widths.len() - 1)
+    for i in 1..widths.len() {
+        let neurons = Vec.with_capacity<Neuron>(widths[i])
+        let inputs = widths[i - 1]
+        let relu = i < widths.len() - 1
+        for _ in 0..widths[i] {
+            let weights = Vec.with_capacity<Value>(inputs)
+            for _ in 0..inputs {
+                weights.push(tape.input(rng.range_f64(-1.0, 1.0)))
+            }
+            let bias = tape.input(0.0)
+            neurons.push(Neuron.new(move weights, bias, relu))
+        }
+        layers.push(Layer.new(move neurons))
+    }
+    Mlp.new(move layers)
+}
+
+/// Outputs stay a vector even when the last layer has just one neuron.
+pub fn Mlp.forward(model: Mlp, mut tape: Tape, inputs: [Value]) -> Vec<Value> {
+    let outputs = model.layers[0].forward(mut tape, inputs)
+    for i in 1..model.layers.len() {
+        outputs = model.layers[i].forward(mut tape, outputs)
+    }
+    outputs
+}
+
+priv fn updated_parameter(tape: Tape, mut next_tape: Tape, param: Value, rate: f64) -> Value {
+    next_tape.input(tape.data(param) - rate * tape.grad(param))
+}
+
+/// After backward, apply one gradient-descent step and bind the updated model
+/// to a fresh tape so the next pass starts without the old graph.
+pub fn Mlp.step(mut model: Mlp, tape: Tape, mut next_tape: Tape, rate: f64) {
+    for layer in mut model.layers {
+        for neuron in mut layer.neurons {
+            for weight in mut neuron.weights {
+                weight = updated_parameter(tape, mut next_tape, weight, rate)
+            }
+            neuron.bias = updated_parameter(tape, mut next_tape, neuron.bias, rate)
+        }
+    }
+}

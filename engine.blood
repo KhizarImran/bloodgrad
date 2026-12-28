@@ -1,0 +1,136 @@
+namespace bloodgrad
+
+@derive(Copy)
+pub struct Value {
+    priv index: u64
+}
+
+@derive(Copy)
+priv enum Op {
+    Input 
+    Add(Value, Value),
+    Mul(Value, Value),
+    Relu(Value),
+    Pow(Value, f64)
+}
+
+@derive(Copy)
+priv struct Node {
+    data : f64, 
+    op : Op,
+    grad: Option<f64> = .None
+}
+
+pub struct Tape {
+    priv nodes : Vec<Node>
+}
+
+pub fn Tape.new() -> Tape {
+    Tape { nodes: [] }
+}
+
+priv fn Tape.record(mut tape: Tape, data: f64, op: Op) -> Value {
+    let value = Value {
+        index: tape.nodes.len()
+    }
+    tape.nodes.push(Node { data, op })
+    value
+}
+
+pub fn Tape.input(mut tape: Tape, data: f64) -> Value {
+    tape.record(data, .Input)
+}
+
+pub fn Tape.data(tape: Tape, value: Value) -> f64 {
+    tape.nodes[value.index].data
+}
+
+pub fn Tape.add(mut tape: Tape, 
+    left: Value, 
+    right: Value) -> Value {
+    let sum = tape.data(left) + tape.data(right)
+    tape.record(sum, .Add(left,right))
+}
+
+pub fn Tape.mul(mut tape: Tape, left: Value, right: Value) -> Value {
+    let product = tape.data(left) * tape.data(right)
+    tape.record(product, .Mul(left,right))
+}
+
+pub fn Tape.relu(mut tape: Tape, input: Value) -> Value {
+    let data = tape.data(input)
+    tape.record(if data < 0.0 { 0.0 } else { data }, .Relu(input))
+}
+
+/// Raise a base to a fixed exponent. Only the base receives a gradient.
+pub fn Tape.pow(mut tape: Tape, base: Value, exponent: f64) -> Value {
+    let data = std.f64.pow(tape.data(base), exponent)
+    tape.record(data, .Pow(base, exponent))
+}
+
+pub fn Tape.neg(mut tape: Tape, input: Value) -> Value {
+    let minus_one = tape.input(-1.0)
+    tape.mul(input, minus_one)
+}
+
+pub fn Tape.sub(mut tape: Tape, left: Value, right: Value) -> Value {
+    let negated = tape.neg(right)
+    tape.add(left, negated)
+}
+
+pub fn Tape.div(mut tape: Tape, numerator: Value, denominator: Value) -> Value {
+    let reciprocal = tape.pow(denominator, -1.0)
+    tape.mul(numerator, reciprocal)
+}
+
+pub fn Tape.grad(tape: Tape, value: Value) -> f64 {
+    tape.nodes[value.index].grad ?? 0.0
+}
+
+priv fn Tape.accumulate(mut tape: Tape, value: Value, contribution: f64) {
+    let total = tape.grad(value) + contribution
+    tape.nodes[value.index].grad = .Some(total)
+}
+
+/// Replace all gradients with derivatives of this output.
+pub fn Tape.backward(mut tape: Tape, output: Value) {
+    for node in mut tape.nodes {
+        node.grad = .None
+    }
+    tape.nodes[output.index].grad = .Some(1.0)
+
+    // Operands are recorded first, so reverse order gathers every contribution.
+    let remaining = output.index + 1
+    while remaining > 0 {
+        remaining -= 1
+        let .Some(grad) = tape.nodes[remaining].grad else { continue }
+        match tape.nodes[remaining].op {
+            .Input => {}
+            .Add(left, right) => {
+                tape.accumulate(left, grad)
+                tape.accumulate(right, grad)
+            }
+            .Mul(left, right) => {
+                let left_data = tape.data(left)
+                let right_data = tape.data(right)
+                tape.accumulate(left, grad * right_data)
+                tape.accumulate(right, grad * left_data)
+            }
+            .Relu(input) => {
+                // ReLU has no derivative at zero; use zero by convention.
+                tape.accumulate(input, if tape.data(input) > 0.0 { grad } else { 0.0 })
+            }
+            .Pow(base, exponent) => {
+                // x^0 is constant, including at zero where the unsimplified rule would divide by zero.
+                let contribution = if exponent == 0.0 {
+                    0.0
+                } else {
+                    grad * (exponent * std.f64.pow(tape.data(base), exponent - 1.0))
+                }
+                tape.accumulate(base, contribution)
+            }
+        }
+    }
+}
+
+

@@ -1,0 +1,60 @@
+namespace bloodgrad
+
+@derive(Copy)
+priv struct Example {
+    a: f64
+    b: f64
+    target: f64
+}
+
+priv fn predict(model: Mlp, mut tape: Tape, example: Example) -> Value {
+    let a = tape.input(example.a)
+    let b = tape.input(example.b)
+    let outputs = model.forward(mut tape, [a, b])
+    outputs[0]
+}
+
+priv fn batch_loss(model: Mlp, mut tape: Tape, examples: [Example]) -> Value {
+    let sum = tape.input(0.0)
+    for example in examples {
+        let prediction = predict(model, mut tape, example)
+        let target = tape.input(example.target)
+        let error = tape.sub(prediction, target)
+        let squared = tape.mul(error, error)
+        sum = tape.add(sum, squared)
+    }
+    let count = tape.input(examples.len().to_f64())
+    tape.div(sum, count)
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let examples = [
+        Example { a: -1.0, b: -1.0, target: -1.0 },
+        Example { a: -1.0, b: 1.0, target: 1.0 },
+        Example { a: 1.0, b: -1.0, target: 1.0 },
+        Example { a: 1.0, b: 1.0, target: -1.0 },
+    ]
+    let steps: u64 = 400
+    let tape = Tape.new()
+    let model = Mlp.seeded(mut tape, [2, 8, 1], 42)
+
+    std.sys.Stdio.write_out("BLOODGRAD / XOR\n\n")?
+    for step in 0..=steps {
+        let loss = batch_loss(model, mut tape, examples)
+        if step % 100 == 0 {
+            std.sys.Stdio.write_out("step ${step}  loss ${tape.data(loss)}\n")?
+        }
+        if step == steps { break }
+
+        tape.backward(loss)
+        let next = Tape.new()
+        model.step(tape, mut next, 0.06)
+        tape = move next
+    }
+
+    std.sys.Stdio.write_out("\ninputs       target  prediction\n")?
+    for example in examples {
+        let prediction = predict(model, mut tape, example)
+        std.sys.Stdio.write_out("(${example.a}, ${example.b})  ${example.target}  ${tape.data(prediction)}\n")?
+    }
+}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280" viewBox="0 0 1000 280" role="img" aria-labelledby="title desc">
+  <title id="title">Bloodgrad</title>
+  <desc id="desc">Crimson and black wordmark with a small computation graph.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#2a1b20" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="998" height="278" rx="24" fill="#111013" stroke="#45242d" stroke-width="2"/>
+  <rect x="654" y="21" width="325" height="238" rx="12" fill="url(#grid)"/>
+  <path d="M48 48h47" stroke="#dc1f3a" stroke-width="5" stroke-linecap="round"/>
+  <g font-family="monospace">
+    <text x="48" y="87" font-size="17" letter-spacing="4" fill="#e77a89">SCALAR AUTODIFF / BLOOD</text>
+    <text x="43" y="167" font-size="76" font-weight="bold" letter-spacing="-5" fill="#f9e9ed">blood<tspan fill="#dc1f3a">grad</tspan></text>
+    <text x="48" y="218" font-size="19" fill="#c9aeb6">A small neural net you can trace by hand.</text>
+    <g fill="none" stroke="#dc1f3a" stroke-width="3">
+      <path d="m720 80 85 60-85 60m85-60h106"/>
+      <path d="m889 132 10 8-10 8"/>
+    </g>
+    <g fill="#24171c" stroke="#dc1f3a" stroke-width="2">
+      <circle cx="720" cy="80" r="20"/><circle cx="720" cy="200" r="20"/>
+      <circle cx="805" cy="140" r="24"/><circle cx="930" cy="140" r="24"/>
+    </g>
+    <g fill="#f9e9ed" text-anchor="middle" dominant-baseline="central" font-size="21">
+      <text x="720" y="80">x</text><text x="720" y="200">w</text>
+      <text x="805" y="140">×</text><text x="930" y="140">+</text>
+    </g>
+  </g>
+</svg>
