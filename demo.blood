@@ -39,6 +39,7 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     let model = Mlp.seeded(mut tape, [2, 8, 1], 42)
 
     std.sys.Stdio.write_out("BLOODGRAD / XOR\n\n")?
+    let training_started = std.perf.now_ns()
     for step in 0..=steps {
         let loss = batch_loss(model, mut tape, examples)
         if step % 100 == 0 {
@@ -51,10 +52,17 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
         model.step(tape, mut next, 0.06)
         tape = move next
     }
+    let training_ns = std.perf.now_ns() - training_started
 
     std.sys.Stdio.write_out("\ninputs       target  prediction\n")?
+    let inference_ns: u64 = 0
     for example in examples {
+        let started = std.perf.now_ns()
         let prediction = predict(model, mut tape, example)
-        std.sys.Stdio.write_out("(${example.a}, ${example.b})  ${example.target}  ${tape.data(prediction)}\n")?
+        let result = tape.data(prediction)
+        inference_ns += std.perf.now_ns() - started
+        std.sys.Stdio.write_out("(${example.a}, ${example.b})  ${example.target}  ${result}\n")?
     }
+    std.sys.Stdio.write_out("\nTraining: ${training_ns.to_f64() / 1e6} ms\n")?
+    std.sys.Stdio.write_out("Inference (${examples.len()} predictions): ${inference_ns.to_f64() / 1e6} ms\n")?
 }

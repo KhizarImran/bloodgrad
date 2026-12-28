@@ -18,7 +18,7 @@ cd bloodgrad
 blood run
 ```
 
-The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the inputs differ and `-1` when they match. After training, the demo prints its prediction for each of the four inputs.
+The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the inputs differ and `-1` when they match. After training, the demo prints all four predictions and reports the time spent training and making predictions in milliseconds. The timings don't include compilation.
 
 ![XOR training loss falls from 1.91 to 2.47e-9 over 400 steps](assets/xor-training.svg)
 
