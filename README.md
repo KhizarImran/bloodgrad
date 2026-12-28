@@ -24,6 +24,23 @@ The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the in
 
 Each dot is a loss printed by `blood run`. The vertical scale is logarithmic so the late improvements stay visible. The fixed seed makes the run repeatable.
 
+### Two moons
+
+```sh
+blood run bloodgrad.moons.main
+```
+
+The network learns to separate two interlocking crescents. Each dot is a training example; the shaded regions show which class the network predicts at each position. The line between the regions is its decision boundary.
+
+![Animated decision boundary as Bloodgrad learns to separate two interlocking moons](assets/two-moons.gif)
+
+The GIF uses actual model predictions every 25 steps. To regenerate it with [uv](https://docs.astral.sh/uv/):
+
+```sh
+blood run bloodgrad.moons.main -- --frames |
+  uv run --no-project --with pillow python tools/render_moons.py
+```
+
 ## Read the code
 
 | File | What it does |
@@ -31,6 +48,7 @@ Each dot is a loss printed by `blood run`. The vertical scale is logarithmic so 
 | [`engine.blood`](engine.blood) | Records scalar operations on a tape and walks it backward to compute gradients. |
 | [`nn.blood`](nn.blood) | Builds neurons, layers, and a multilayer perceptron from those operations. |
 | [`demo.blood`](demo.blood) | Runs a full training loop: predict, measure the error, backpropagate, update the weights. |
+| [`moons.blood`](moons.blood) | Trains on the two moons and exports decision-boundary snapshots. |
 | [`test/`](test/) | Checks individual derivatives, shared paths, and a network learning step. |
 
 Karpathy's Python `Value` objects link directly to their operands. In Bloodgrad, a `Value` is an index into a `Tape`. Each result is recorded after its inputs, so walking the tape backward puts the operations in the right order for backpropagation.
