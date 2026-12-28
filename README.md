@@ -18,7 +18,11 @@ cd bloodgrad
 blood run
 ```
 
-The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the inputs differ and `-1` when they match. Watch the mean squared error fall, then check the four predictions. The seed is fixed so you can repeat the run.
+The demo trains a `2 → 8 → 1` network on XOR. The target is `+1` when the inputs differ and `-1` when they match. After training, the demo prints its prediction for each of the four inputs.
+
+![XOR training loss falls from 1.91 to 2.47e-9 over 400 steps](assets/xor-training.svg)
+
+Each dot is a loss printed by `blood run`. The vertical scale is logarithmic so the late improvements stay visible. The fixed seed makes the run repeatable.
 
 ## Read the code
 
@@ -39,4 +43,4 @@ blood test --engine vm
 
 The VM runs the tests without Clang. Native builds of the demo need Clang.
 
-Inspired by [Andrej Karpathy's micrograd](https://github.com/karpathy/micrograd). The banner uses the palette of [Anomalyco's Blood](https://github.com/anomalyco/blood); Bloodgrad is an independent project.
+Inspired by [Andrej Karpathy's micrograd](https://github.com/karpathy/micrograd).
